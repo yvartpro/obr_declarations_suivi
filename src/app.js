@@ -11,7 +11,7 @@ import authRoutes from './routes/authRoutes.js';
 import clientRoutes from './routes/clientRoutes.js';
 import declarationRoutes from './routes/declarationRoutes.js';
 import { loadSession } from './middlewares/session.js';
-import { requireAuth } from './middlewares/auth.js';
+import { requireAuth, requireCsrfForMutation } from './middlewares/auth.js';
 import { generalApiLimiter } from './middlewares/rateLimits.js';
 import { sendError } from './utils/responses.js';
 import { ApiError } from './utils/ApiError.js';
@@ -98,6 +98,7 @@ export function createApp() {
 
   app.use('/api', generalApiLimiter);
   app.use('/api', loadSession);
+  app.use('/api', requireCsrfForMutation);
   app.use('/api/auth', authRoutes);
   app.use('/api', requireAuth);
   app.use('/api', apiRoutes);

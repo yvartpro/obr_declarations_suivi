@@ -16,6 +16,15 @@ export function requireAdmin(req, res, next) {
   return next();
 }
 
+/**
+ * Applique la protection CSRF à toutes les mutations API. Les lectures restent
+ * libres afin que les pages puissent charger leurs données sans jeton.
+ */
+export function requireCsrfForMutation(req, res, next) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  return requireCsrf(req, res, next);
+}
+
 export function requireCsrf(req, res, next) {
   const provided = req.get('x-csrf-token');
   const expected = req.sessionRecord?.csrfToken;
