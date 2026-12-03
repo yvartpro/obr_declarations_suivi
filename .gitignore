@@ -1,0 +1,28 @@
+# Dépendances
+node_modules/
+
+# Environnement et secrets
+.env
+.env.*
+!.env.example
+
+# Base de données locale de développement
+.data/
+*.sqlite
+*.sqlite3
+
+# Journaux
+logs/
+*.log
+npm-debug.log*
+
+# Couverture et artefacts de test
+coverage/
+.nyc_output/
+
+# Éditeurs et systèmes
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
