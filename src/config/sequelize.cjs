@@ -3,6 +3,8 @@
 const path = require('path');
 const dotenv = require('dotenv');
 
+const nodeEnv = process.env.NODE_ENV || 'development';
+dotenv.config({ path: path.resolve(process.cwd(), `.env.${nodeEnv}`) });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 const useSsl = String(process.env.DB_SSL || 'false').toLowerCase() === 'true';

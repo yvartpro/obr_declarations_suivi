@@ -8,14 +8,17 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "db:create": "sequelize-cli db:create",
     "db:migrate": "sequelize-cli db:migrate",
     "db:migrate:undo": "sequelize-cli db:migrate:undo",
     "db:migrate:undo:all": "sequelize-cli db:migrate:undo:all",
     "db:seed": "sequelize-cli db:seed:all",
     "db:seed:undo": "sequelize-cli db:seed:undo:all",
     "db:reset": "sequelize-cli db:migrate:undo:all && sequelize-cli db:migrate && sequelize-cli db:seed:all",
-    "test": "node --test --test-concurrency=1 tests/*.test.js",
-    "test:unit": "node --test tests/scheduling.test.js"
+    "test": "NODE_ENV=test node --test --test-concurrency=1 tests/*.test.js",
+    "test:unit": "node --test tests/scheduling.test.js",
+    "test:integration": "NODE_ENV=test node --test --test-concurrency=1 tests/integration.test.js",
+    "test:db:setup": "NODE_ENV=test sequelize-cli db:migrate && NODE_ENV=test sequelize-cli db:seed:all"
   },
   "engines": {
     "node": ">=20.19"

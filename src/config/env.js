@@ -1,5 +1,10 @@
 import dotenv from 'dotenv';
 
+const nodeEnv = process.env.NODE_ENV || 'development';
+
+// Les valeurs du fichier spécifique à l'environnement sont chargées en premier ;
+// dotenv ne les écrase pas avec le fichier générique.
+dotenv.config({ path: `.env.${nodeEnv}` });
 dotenv.config();
 
 function required(name, fallback) {
@@ -15,8 +20,6 @@ function boolean(name, fallback = false) {
   if (raw === undefined) return fallback;
   return ['1', 'true', 'yes', 'on'].includes(String(raw).toLowerCase());
 }
-
-const nodeEnv = process.env.NODE_ENV || 'development';
 
 export const env = Object.freeze({
   nodeEnv,
