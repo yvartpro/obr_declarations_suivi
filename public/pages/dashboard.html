@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Tableau de bord — OBR Suivi</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation principale"></aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <div class="app-main">
+      <header class="topbar" id="topbar"></header>
+      <main class="page" id="page">
+        <div id="page-header-root"></div>
+        <div id="dashboard-content">
+          <div class="loading-block"><span class="spinner" aria-hidden="true"></span><span>Chargement du tableau de bord…</span></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <script type="module" src="/js/pages/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Déclarations — OBR Suivi</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation principale"></aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <div class="app-main">
+      <header class="topbar" id="topbar"></header>
+      <main class="page" id="page">
+        <div id="page-header-root"></div>
+        <div id="client-filter-banner"></div>
+        <div class="toolbar">
+          <div class="field search-field">
+            <label for="declaration-search">Rechercher</label>
+            <div class="search-wrap">
+              <span id="declaration-search-icon"></span>
+              <input id="declaration-search" type="search" placeholder="Client, taxe ou période…" autocomplete="off">
+            </div>
+          </div>
+          <div class="field">
+            <label for="declaration-status">Statut</label>
+            <select id="declaration-status">
+              <option value="">Tous les statuts</option>
+              <option value="a_faire">À faire</option>
+              <option value="declare">Déclaré</option>
+              <option value="declare_paye">Déclaré et payé</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="declaration-tax">Taxe</label>
+            <select id="declaration-tax"><option value="">Toutes les taxes</option></select>
+          </div>
+          <div class="field">
+            <label for="declaration-year">Période</label>
+            <select id="declaration-year"><option value="">Toutes les années</option></select>
+          </div>
+          <div class="field">
+            <label for="declaration-scope">Périmètre</label>
+            <select id="declaration-scope">
+              <option value="monitored">Depuis le suivi</option>
+              <option value="all">Tout l’historique</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="declaration-sort">Tri</label>
+            <select id="declaration-sort">
+              <option value="due_asc">Échéance proche</option>
+              <option value="due_desc">Échéance lointaine</option>
+              <option value="client">Nom du client</option>
+              <option value="updated">Dernière modification</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-ghost" id="declaration-reset">Réinitialiser</button>
+        </div>
+        <div class="kpi-grid" id="declaration-kpis">
+          <div class="kpi"><span class="kpi-label">Chargement</span><div class="kpi-value">—</div></div>
+          <div class="kpi"><span class="kpi-label">Chargement</span><div class="kpi-value">—</div></div>
+          <div class="kpi"><span class="kpi-label">Chargement</span><div class="kpi-value">—</div></div>
+          <div class="kpi"><span class="kpi-label">Chargement</span><div class="kpi-value">—</div></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div><h2>Déclarations</h2><p id="declaration-summary">Chargement…</p></div>
+          </div>
+          <div id="declarations-table">
+            <div class="loading-block"><span class="spinner" aria-hidden="true"></span><span>Chargement des déclarations…</span></div>
+          </div>
+        </div>
+        <div class="pagination" id="declarations-pagination"></div>
+      </main>
+    </div>
+  </div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <script type="module" src="/js/pages/declarations.js"></script>
+</body>
+</html>

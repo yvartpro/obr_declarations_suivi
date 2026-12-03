@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Calendrier fiscal — OBR Suivi</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation principale"></aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <div class="app-main">
+      <header class="topbar" id="topbar"></header>
+      <main class="page" id="page">
+        <div id="page-header-root"></div>
+        <div class="kpi-grid" id="calendar-summary">
+          <div class="kpi"><span class="kpi-label">Chargement</span><div class="kpi-value">—</div></div>
+          <div class="kpi"><span class="kpi-label">Chargement</span><div class="kpi-value">—</div></div>
+          <div class="kpi"><span class="kpi-label">Chargement</span><div class="kpi-value">—</div></div>
+          <div class="kpi"><span class="kpi-label">Chargement</span><div class="kpi-value">—</div></div>
+        </div>
+        <div class="toolbar">
+          <div class="month-nav">
+            <button type="button" class="icon-btn" id="month-prev" aria-label="Mois précédent" title="Mois précédent"></button>
+            <strong id="month-label">—</strong>
+            <button type="button" class="icon-btn" id="month-next" aria-label="Mois suivant" title="Mois suivant"></button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="month-today">Aujourd’hui</button>
+          <div class="toolbar-spacer"></div>
+          <div class="field">
+            <label for="calendar-tax">Taxe</label>
+            <select id="calendar-tax"><option value="">Toutes les taxes</option></select>
+          </div>
+          <div class="field">
+            <label for="calendar-client">Client</label>
+            <select id="calendar-client"><option value="">Tous les clients</option></select>
+          </div>
+          <label class="check-item" style="align-self:center;padding:0 4px">
+            <input type="checkbox" id="calendar-paid">
+            <span>Afficher les dossiers payés</span>
+          </label>
+        </div>
+        <div id="calendar-content">
+          <div class="loading-block"><span class="spinner" aria-hidden="true"></span><span>Chargement du calendrier…</span></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <script type="module" src="/js/pages/calendar.js"></script>
+</body>
+</html>

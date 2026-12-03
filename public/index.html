@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Connexion — OBR Suivi</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%231d5f4a'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial' font-size='22' font-weight='700' fill='white'%3EOBR%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <main class="login-page">
+    <section class="login-brand-panel" aria-label="Présentation">
+      <a class="brand" href="/index.html" aria-label="OBR Suivi">
+        <span class="brand-mark">OBR</span>
+        <span class="brand-text">
+          <span class="brand-name">OBR Suivi</span>
+          <span class="brand-sub">Cabinet comptable</span>
+        </span>
+      </a>
+
+      <div class="login-copy">
+        <p class="page-eyebrow" style="color:#a8d8c3">Pilotage fiscal</p>
+        <h1>Gardez chaque échéance sous contrôle.</h1>
+        <p>Une vue unique sur vos clients, les déclarations OBR, les paiements et les échéances 2026–2027. Les règles incertaines restent signalées, jamais masquées.</p>
+      </div>
+
+      <div>
+        <div class="login-features">
+          <div class="login-feature"><strong>Échéancier fiable</strong><span>Dates générées par un calendrier fiscal centralisé.</span></div>
+          <div class="login-feature"><strong>Suivi précis</strong><span>Déclaration et paiement conservés séparément.</span></div>
+          <div class="login-feature"><strong>Traçabilité</strong><span>Historique des changements et exports CSV.</span></div>
+        </div>
+        <p class="login-foot" style="margin-top:32px">Accès réservé au cabinet. Toutes les actions sont enregistrées.</p>
+      </div>
+    </section>
+
+    <section class="login-form-panel">
+      <div class="login-card">
+        <a class="brand" href="/index.html" aria-label="OBR Suivi">
+          <span class="brand-mark">OBR</span>
+          <span class="brand-text">
+            <span class="brand-name">OBR Suivi</span>
+            <span class="brand-sub">Cabinet comptable</span>
+          </span>
+        </a>
+
+        <h2>Connexion</h2>
+        <p class="login-sub">Accédez au suivi des déclarations et des échéances.</p>
+
+        <div id="login-error" class="alert alert-danger login-error" role="alert" hidden></div>
+
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="email">Adresse e-mail</label>
+            <input id="email" name="email" type="email" autocomplete="username" placeholder="vous@cabinet.local" required autofocus>
+          </div>
+          <div class="field">
+            <label for="password">Mot de passe</label>
+            <div class="password-wrap">
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Votre mot de passe" required>
+              <button type="button" class="password-toggle" id="password-toggle" aria-label="Afficher le mot de passe" aria-pressed="false">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="btn" id="login-submit">Se connecter</button>
+        </form>
+
+        <div class="login-meta">
+          <p style="margin:0">Session sécurisée par cookie HttpOnly. Les mots de passe ne sont jamais stockés dans le navigateur.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <script type="module" src="/js/pages/login.js"></script>
+</body>
+</html>

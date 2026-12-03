@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Rapports — OBR Suivi</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation principale"></aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <div class="app-main">
+      <header class="topbar" id="topbar"></header>
+      <main class="page" id="page">
+        <div id="page-header-root"></div>
+        <div class="toolbar">
+          <div class="field">
+            <label for="report-year">Année</label>
+            <select id="report-year"></select>
+          </div>
+          <div class="field">
+            <label for="report-scope">Périmètre</label>
+            <select id="report-scope">
+              <option value="monitored">Depuis le début du suivi</option>
+              <option value="year">Année civile complète</option>
+            </select>
+          </div>
+          <div class="toolbar-spacer"></div>
+          <span class="small text-muted" id="report-period">—</span>
+        </div>
+        <div id="reports-content">
+          <div class="loading-block"><span class="spinner" aria-hidden="true"></span><span>Chargement des rapports…</span></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <script type="module" src="/js/pages/reports.js"></script>
+</body>
+</html>

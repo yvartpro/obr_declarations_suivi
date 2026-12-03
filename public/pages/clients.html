@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Clients — OBR Suivi</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation principale"></aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <div class="app-main">
+      <header class="topbar" id="topbar"></header>
+      <main class="page" id="page">
+        <div id="page-header-root"></div>
+        <div class="toolbar" id="clients-toolbar">
+          <div class="field search-field">
+            <label for="client-search">Rechercher</label>
+            <div class="search-wrap">
+              <span id="search-icon"></span>
+              <input id="client-search" type="search" placeholder="Nom ou numéro OBR…" autocomplete="off">
+            </div>
+          </div>
+          <div class="field">
+            <label for="client-status">Statut</label>
+            <select id="client-status">
+              <option value="">Tous les statuts</option>
+              <option value="active">Actifs</option>
+              <option value="suspended">Suspendus</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="client-tax">Taxe</label>
+            <select id="client-tax"><option value="">Toutes les taxes</option></select>
+          </div>
+          <button type="button" class="btn btn-ghost" id="reset-filters">Réinitialiser</button>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div><h2>Portefeuille clients</h2><p id="clients-summary">Chargement…</p></div>
+            <a class="btn btn-secondary btn-sm" href="/pages/reports.html">Exporter un rapport</a>
+          </div>
+          <div id="clients-table">
+            <div class="loading-block"><span class="spinner" aria-hidden="true"></span><span>Chargement des clients…</span></div>
+          </div>
+        </div>
+        <div class="pagination" id="clients-pagination"></div>
+      </main>
+    </div>
+  </div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <script type="module" src="/js/pages/clients.js"></script>
+</body>
+</html>

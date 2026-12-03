@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Règles fiscales — OBR Suivi</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation principale"></aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <div class="app-main">
+      <header class="topbar" id="topbar"></header>
+      <main class="page" id="page">
+        <div id="page-header-root"></div>
+        <div class="toolbar">
+          <div class="field search-field">
+            <label for="rules-search">Rechercher</label>
+            <div class="search-wrap">
+              <span id="rules-search-icon"></span>
+              <input id="rules-search" type="search" placeholder="Code, libellé ou échéance…" autocomplete="off">
+            </div>
+          </div>
+          <div class="field">
+            <label for="rules-verification">Vérification</label>
+            <select id="rules-verification">
+              <option value="">Toutes</option>
+              <option value="confirmed">Confirmées</option>
+              <option value="assumption">Hypothèses</option>
+              <option value="verify">À vérifier</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rules-frequency">Périodicité</label>
+            <select id="rules-frequency">
+              <option value="">Toutes</option>
+              <option value="monthly">Mensuel</option>
+              <option value="quarterly">Trimestriel</option>
+              <option value="annual">Annuel</option>
+              <option value="provisional">Acomptes</option>
+              <option value="none">Non planifié</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-ghost" id="rules-reset">Réinitialiser</button>
+        </div>
+        <div id="rules-content">
+          <div class="loading-block"><span class="spinner" aria-hidden="true"></span><span>Chargement des règles fiscales…</span></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <script type="module" src="/js/pages/tax-rules.js"></script>
+</body>
+</html>
