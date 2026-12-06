@@ -18,6 +18,8 @@ class Client extends Model {
           defaultValue: CLIENT_STATUS.ACTIVE
         },
         registeredAt: { type: DataTypes.DATEONLY, allowNull: false },
+        monitoringStartedAt: { type: DataTypes.DATEONLY, allowNull: true },
+        monitoringStartReason: { type: DataTypes.TEXT, allowNull: true },
         notes: { type: DataTypes.TEXT, allowNull: true },
         createdBy: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true }
       },
@@ -25,7 +27,13 @@ class Client extends Model {
         sequelize,
         modelName: 'Client',
         tableName: 'clients',
-        underscored: true
+        underscored: true,
+        indexes: [
+          { fields: ['name'], name: 'clients_name_idx' },
+          { fields: ['status'], name: 'clients_status_idx' },
+          { fields: ['registered_at'], name: 'clients_registered_at_idx' },
+          { fields: ['monitoring_started_at'], name: 'clients_monitoring_started_at_idx' }
+        ]
       }
     );
   }
@@ -53,6 +61,10 @@ class Client extends Model {
 
   get isActive() {
     return this.status === CLIENT_STATUS.ACTIVE;
+  }
+
+  get effectiveMonitoringStart() {
+    return this.monitoringStartedAt ?? this.registeredAt;
   }
 }
 

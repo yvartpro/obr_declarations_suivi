@@ -16,10 +16,15 @@ export default class SeedLegacyClients {
           registrationNumber: legacy.registrationNumber,
           status: legacy.status ?? 'active',
           registeredAt: DEFAULT_MONITORING_START,
+          monitoringStartedAt: DEFAULT_MONITORING_START,
           notes: '',
           createdBy: admin?.id ?? null
         }
       });
+
+      if (!client.monitoringStartedAt) {
+        await client.update({ monitoringStartedAt: client.registeredAt });
+      }
 
       for (const code of legacy.taxes) {
         const tax = taxByCode.get(code);

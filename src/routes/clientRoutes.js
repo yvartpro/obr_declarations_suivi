@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import clientController from '../controllers/ClientController.js';
 import ClientValidator from '../validators/ClientValidator.js';
+import { requireAdmin } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import { asyncHandler } from '../middlewares/asyncHandler.js';
 
@@ -13,6 +14,20 @@ router.post(
   ClientValidator.create,
   validate,
   asyncHandler(c.store.bind(c))
+);
+router.get(
+  '/:id/backfill/preview',
+  requireAdmin,
+  ClientValidator.backfillPreview,
+  validate,
+  asyncHandler(c.backfillPreview.bind(c))
+);
+router.post(
+  '/:id/backfill',
+  requireAdmin,
+  ClientValidator.backfill,
+  validate,
+  asyncHandler(c.backfill.bind(c))
 );
 router.get('/:id', asyncHandler(c.show.bind(c)));
 router.patch(

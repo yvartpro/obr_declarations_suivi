@@ -10,6 +10,9 @@ class ActivityService {
       clientId = null,
       declarationId = null,
       description,
+      reason = null,
+      before = null,
+      after = null,
       metadata = null
     },
     { transaction } = {}
@@ -23,14 +26,23 @@ class ActivityService {
         clientId,
         declarationId,
         description,
+        reason,
+        before,
+        after,
         metadata
       },
       { transaction }
     );
   }
 
-  async recent(limit = 10) {
+  async recent(limit = 10, { action = null, clientId = null, entityType = null } = {}) {
+    const where = {};
+    if (action) where.action = action;
+    if (clientId) where.clientId = clientId;
+    if (entityType) where.entityType = entityType;
+
     return ActivityLog.findAll({
+      where,
       limit,
       order: [['createdAt', 'DESC']],
       include: [

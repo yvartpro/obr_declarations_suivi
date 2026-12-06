@@ -16,6 +16,9 @@ class ActivityLog extends Model {
         clientId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
         declarationId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
         description: { type: DataTypes.STRING(500), allowNull: false },
+        reason: { type: DataTypes.TEXT, allowNull: true },
+        before: { type: DataTypes.JSON, allowNull: true },
+        after: { type: DataTypes.JSON, allowNull: true },
         metadata: { type: DataTypes.JSON, allowNull: true }
       },
       {

@@ -10,11 +10,9 @@ import {
 import { CLIENT_STATUS } from '../domain/declarations.js';
 
 /**
- * Génère l'historique initial des déclarations à partir :
- *  - des affectations client ↔ taxe ;
- *  - des règles d'échéance persistées.
- *
- * Aucun statut n'est inventé : toutes les lignes démarrent « À faire ».
+ * Génère l'historique initial des déclarations à partir des affectations
+ * client ↔ taxe et des règles d'échéance persistées. Aucune obligation
+ * antérieure à la date de suivi du client n'est créée.
  */
 export default class SeedDeclarations {
   static async up() {
@@ -31,22 +29,24 @@ export default class SeedDeclarations {
       include: [{ model: TaxType, as: 'taxType' }]
     });
 
-    const rulesByTaxCode = new Map();
+    const rulesByTaxId = new Map();
     for (const rule of rules) {
-      const code = rule.taxType.code;
-      if (!rulesByTaxCode.has(code)) rulesByTaxCode.set(code, []);
-      rulesByTaxCode.get(code).push(rule);
+      if (!rulesByTaxId.has(rule.taxTypeId)) rulesByTaxId.set(rule.taxTypeId, []);
+      rulesByTaxId.get(rule.taxTypeId).push(rule);
     }
 
     const rows = [];
     for (const client of clients) {
+      const start = client.monitoringStartedAt ?? client.registeredAt;
       for (const tax of client.taxTypes) {
-        const taxRules = rulesByTaxCode.get(tax.code) ?? [];
-        for (const rule of taxRules) {
+        for (const rule of rulesByTaxId.get(tax.id) ?? []) {
+          const periodEnd = rule.periodEndDate ?? rule.dueDate;
+          if (start && periodEnd < start) continue;
           rows.push({
             clientId: client.id,
             taxTypeId: tax.id,
             deadlineRuleId: rule.id,
+            scheduleVersion: rule.scheduleVersion,
             periodKey: rule.periodKey,
             periodLabel: rule.periodLabel,
             dueDate: rule.dueDate,

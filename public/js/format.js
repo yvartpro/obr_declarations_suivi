@@ -24,6 +24,7 @@ export const FREQUENCY_LABELS = Object.freeze({
   quarterly: 'Trimestriel',
   annual: 'Annuel',
   provisional: 'Acomptes',
+  custom: 'Personnalisé',
   none: 'Non planifié'
 });
 

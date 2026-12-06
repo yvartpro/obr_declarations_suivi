@@ -100,19 +100,19 @@ function profileCard() {
 function monitoringCard() {
   return `
     <div class="card settings-card">
-      ${cardHeader('Suivi fiscal', 'La date de départ détermine les échéances visibles dans le pilotage.')}
+      ${cardHeader('Suivi fiscal global (reporting)', 'Borne globale de reporting. Elle ne remplace pas la date de début du suivi propre à chaque client.')}
       <div class="card-body">
         <form id="monitoring-form" novalidate>
           <div class="form-grid">
             <div class="field">
-              <label for="monitoring-date">Date de début du suivi</label>
+              <label for="monitoring-date">Date globale de début de suivi</label>
               <input id="monitoring-date" name="monitoringStartDate" type="date" value="${escapeHtml(settingsData.monitoringStartDate)}" max="${todayIso()}" required>
-              <span class="field-hint">Les déclarations antérieures restent conservées mais sortent du suivi actif.</span>
+              <span class="field-hint">Utilisée comme borne de reporting globale. Un client créé/suivi plus tard ne sera pas considéré en retard avant sa propre date de début de suivi.</span>
             </div>
             <div class="field">
               <span class="field-label">Effet</span>
               <div class="note-box" style="padding:9px 11px">
-                <span class="small text-muted">Tableau de bord, calendrier et listes filtrées utilisent cette date. Les historiques ne sont pas supprimés.</span>
+                <span class="small text-muted">Le dashboard/calendrier/rapports combinent cette borne globale avec la date de début de suivi de chaque client. Les historiques ne sont pas supprimés.</span>
               </div>
             </div>
           </div>

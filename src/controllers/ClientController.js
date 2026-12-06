@@ -19,6 +19,11 @@ function serializeClient(client, { onlyActiveTaxes = false } = {}) {
       isActive: tax.ClientTax?.isActive ?? true,
       assignedAt: tax.ClientTax?.assignedAt ?? null
     }));
+  json.monitoringStartedAt = json.monitoringStartedAt ?? json.registeredAt ?? null;
+  // Alias lisibles conservés pour les écrans et formulaires existants.
+  json.monitoringStartDate = json.monitoringStartedAt;
+  json.monitoringStart = json.monitoringStartedAt;
+  json.effectiveMonitoringStart = json.monitoringStartedAt ?? json.registeredAt ?? null;
   return json;
 }
 
@@ -57,11 +62,10 @@ class ClientController {
       offset
     });
 
-    const monitoringStart = await settingService.getMonitoringStart();
     const today = todayInTimeZone();
     const counts = await clientService.countsByClientIds(
       rows.map((client) => client.id),
-      { monitoringStart, today }
+      { today }
     );
 
     const data = rows.map((client) => ({
@@ -74,6 +78,10 @@ class ClientController {
         overdue: 0
       }
     }));
+
+    // Le début de suivi global reste exposé comme repère de reporting ; il ne
+    // filtre jamais les obligations propres à chaque client.
+    const monitoringStart = await settingService.getMonitoringStart();
 
     return sendSuccess(res, data, {
       ...paginationMeta({ page, limit, count }),
@@ -93,7 +101,8 @@ class ClientController {
     const client = await clientService.findById(id);
     if (!client) throw ApiError.notFound('Client introuvable.');
 
-    const monitoringStart = await settingService.getMonitoringStart();
+    // Le suivi du client est la seule borne qui compte pour ses obligations.
+    const monitoringStart = client.monitoringStartedAt ?? client.registeredAt;
     const today = todayInTimeZone();
     const declarations = await Declaration.findAll({
       where: { clientId: id, dueDate: { [Op.gte]: monitoringStart } },
@@ -118,16 +127,20 @@ class ClientController {
       .sort((a, b) => b.dueDate.localeCompare(a.dueDate))
       .slice(0, 20);
 
+    const serialized = serializeClient(client);
+
     return sendSuccess(res, {
-      client: serializeClient(client),
+      client: serialized,
       monitoringStart,
+      monitoringStartedAt: monitoringStart,
+      monitoringStartDate: monitoringStart,
       today,
       stats: {
         total: declarations.length,
         open: open.length,
         overdue: overdue.length,
         paid: declarations.length - open.length,
-        taxes: serializeClient(client).taxTypes.filter((tax) => tax.isActive).length
+        taxes: serialized.taxTypes.filter((tax) => tax.isActive).length
       },
       upcoming,
       outstanding,
@@ -152,9 +165,39 @@ class ClientController {
     const id = toPositiveInt(req.params.id);
     if (!id) throw ApiError.notFound('Client introuvable.');
     const client = await clientService.setStatus(id, req.body.status, {
-      userId: req.user.id
+      userId: req.user.id,
+      reason: req.body.reason
     });
     return sendSuccess(res, serializeClient(client));
+  }
+
+  async backfillPreview(req, res) {
+    const id = toPositiveInt(req.params.id);
+    if (!id) throw ApiError.notFound('Client introuvable.');
+    const preview = await clientService.previewBackfill({
+      clientId: id,
+      taxTypeId: req.query.taxTypeId ? Number(req.query.taxTypeId) : null,
+      from: req.query.from,
+      to: req.query.to
+    });
+    return sendSuccess(res, preview);
+  }
+
+  async backfill(req, res) {
+    const id = toPositiveInt(req.params.id);
+    if (!id) throw ApiError.notFound('Client introuvable.');
+    const result = await clientService.backfill(
+      {
+        clientId: id,
+        taxTypeId: req.body.taxTypeId ?? null,
+        from: req.body.from,
+        to: req.body.to,
+        confirm: req.body.confirm,
+        reason: req.body.reason
+      },
+      { userId: req.user.id }
+    );
+    return sendSuccess(res, result, undefined, 201);
   }
 }
 

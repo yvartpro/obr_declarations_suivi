@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Client, Declaration, TaxType } from '../database/index.js';
+import { Client, Declaration, TaxType, sequelize } from '../database/index.js';
 import { DECLARATION_STATUS } from '../domain/declarations.js';
 import { addDays, todayInTimeZone } from '../utils/dates.js';
 import activityService from './ActivityService.js';
@@ -20,7 +20,20 @@ class DashboardService {
       required: true
     };
 
-    const monitored = { dueDate: { [Op.gte]: monitoringStart } };
+    // Chaque obligation est bornée par la date de suivi de SON client. La date
+    // globale n'est qu'un repère de reporting et ne filtre jamais à sa place.
+    const monitored = {
+      [Op.and]: [
+        sequelize.where(
+          sequelize.fn(
+            'COALESCE',
+            sequelize.col('client.monitoring_started_at'),
+            sequelize.col('client.registered_at')
+          ),
+          { [Op.lte]: sequelize.col('Declaration.due_date') }
+        )
+      ]
+    };
     const open = { status: { [Op.ne]: DECLARATION_STATUS.DECLARE_PAYE } };
 
     const [
@@ -38,7 +51,7 @@ class DashboardService {
       Client.count(),
       Client.count({ where: { status: 'active' } }),
       Declaration.count({
-        where: { ...monitored, ...open, dueDate: { [Op.lt]: today, [Op.gte]: monitoringStart } },
+        where: { ...monitored, ...open, dueDate: { [Op.lt]: today } },
         include: [activeClientInclude]
       }),
       Declaration.count({
@@ -81,7 +94,7 @@ class DashboardService {
           {
             model: Client,
             as: 'client',
-            attributes: ['id', 'name', 'registrationNumber', 'status'],
+            attributes: ['id', 'name', 'registrationNumber', 'status', 'monitoringStartedAt'],
             where: { status: 'active' },
             required: true
           },

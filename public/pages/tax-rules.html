@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow, noarchive">
-  <title>Règles fiscales — OBR Suivi</title>
+  <title>Gestion fiscale — OBR Suivi</title>
   <link rel="stylesheet" href="/css/app.css">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
@@ -42,6 +42,15 @@
               <option value="annual">Annuel</option>
               <option value="provisional">Acomptes</option>
               <option value="none">Non planifié</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rules-status">Statut</label>
+            <select id="rules-status">
+              <option value="">Tous les statuts</option>
+              <option value="active">Actifs</option>
+              <option value="inactive">Inactifs</option>
+              <option value="archived">Archivés</option>
             </select>
           </div>
           <button type="button" class="btn btn-ghost" id="rules-reset">Réinitialiser</button>

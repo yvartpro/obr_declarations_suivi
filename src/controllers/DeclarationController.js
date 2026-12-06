@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { sequelize } from '../config/database.js';
 import { Client, Declaration, TaxType } from '../database/index.js';
 import {
   DECLARATION_STATUS,
@@ -26,13 +27,24 @@ const relationIncludes = [
   }
 ];
 
+function monitoredScopeWhere() {
+  return sequelize.where(
+    sequelize.fn(
+      'COALESCE',
+      sequelize.col('client.monitoring_started_at'),
+      sequelize.col('client.registered_at')
+    ),
+    { [Op.lte]: sequelize.col('Declaration.due_date') }
+  );
+}
+
 class DeclarationController {
   async buildWhere(req) {
     const where = {};
     const monitoringStart = await settingService.getMonitoringStart();
     const scope = req.query.scope === 'all' ? 'all' : 'monitored';
 
-    let dueFrom = scope === 'monitored' ? monitoringStart : null;
+    let dueFrom = null;
     let dueTo = null;
 
     if (req.query.clientId) {
@@ -107,6 +119,11 @@ class DeclarationController {
     const { where, scope, monitoringStart } = await this.buildWhere(req);
     const today = todayInTimeZone();
 
+    // Enforce per-client monitoring start when viewing monitored scope.
+    if (scope === 'monitored') {
+      where[Op.and] = [...(where[Op.and] || []), monitoredScopeWhere()];
+    }
+
     const sort = req.query.sort || 'due_asc';
     const orderMap = {
       due_asc: [
@@ -132,9 +149,10 @@ class DeclarationController {
         limit,
         offset
       }),
-      Declaration.count({ where }),
+      Declaration.count({ where, include: [{ model: Client, as: 'client', attributes: [], required: true }] }),
       Declaration.findAll({
         where,
+        include: [{ model: Client, as: 'client', attributes: [], required: true }],
         attributes: ['status', 'dueDate'],
         raw: true
       })
@@ -211,7 +229,10 @@ class DeclarationController {
   }
 
   async export(req, res) {
-    const { where } = await this.buildWhere(req);
+    const { where, scope } = await this.buildWhere(req);
+    if (scope === 'monitored') {
+      where[Op.and] = [...(where[Op.and] || []), monitoredScopeWhere()];
+    }
     const rows = await Declaration.findAll({
       where,
       include: relationIncludes,

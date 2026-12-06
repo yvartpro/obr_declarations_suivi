@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { Client, Declaration, TaxType } from '../database/index.js';
+import { Client, Declaration, TaxType, sequelize } from '../database/index.js';
 import { DECLARATION_STATUS } from '../domain/declarations.js';
 import { addDays, todayInTimeZone } from '../utils/dates.js';
 import settingService from './SettingService.js';
@@ -12,9 +12,18 @@ class CalendarService {
     const monthStart = `${today.slice(0, 7)}-01`;
     const monthEnd = addDays(`${addDays(monthStart, 32).slice(0, 7)}-01`, -1);
 
+    const monitoredWhere = sequelize.where(
+      sequelize.fn(
+        'COALESCE',
+        sequelize.col('client.monitoring_started_at'),
+        sequelize.col('client.registered_at')
+      ),
+      { [Op.lte]: sequelize.col('Declaration.due_date') }
+    );
+
     const base = {
-      dueDate: { [Op.gte]: monitoringStart },
-      status: { [Op.ne]: DECLARATION_STATUS.DECLARE_PAYE }
+      status: { [Op.ne]: DECLARATION_STATUS.DECLARE_PAYE },
+      [Op.and]: [monitoredWhere]
     };
     const include = [
       {
@@ -30,7 +39,7 @@ class CalendarService {
       Declaration.count({
         where: {
           ...base,
-          dueDate: { [Op.lt]: today, [Op.gte]: monitoringStart }
+          dueDate: { [Op.lt]: today }
         },
         include
       }),
@@ -64,9 +73,20 @@ class CalendarService {
   async list({ from, to, taxCode = null, clientId = null, includePaid = false, status = null }) {
     const today = todayInTimeZone();
     const monitoringStart = await settingService.getMonitoringStart();
-    const effectiveFrom = from && from > monitoringStart ? from : monitoringStart;
 
-    const where = { dueDate: { [Op.gte]: effectiveFrom, [Op.lte]: to } };
+    const where = {
+      dueDate: { [Op.gte]: from, [Op.lte]: to },
+      [Op.and]: [
+        sequelize.where(
+          sequelize.fn(
+            'COALESCE',
+            sequelize.col('client.monitoring_started_at'),
+            sequelize.col('client.registered_at')
+          ),
+          { [Op.lte]: sequelize.col('Declaration.due_date') }
+        )
+      ]
+    };
     if (status) where.status = status;
     else if (!includePaid) where.status = { [Op.ne]: DECLARATION_STATUS.DECLARE_PAYE };
     if (clientId) where.clientId = clientId;
@@ -98,7 +118,7 @@ class CalendarService {
       ]
     });
 
-    return { from: effectiveFrom, to, today, items };
+    return { from, to, today, items };
   }
 }
 

@@ -24,15 +24,23 @@ class TaxType extends Model {
           defaultValue: 'confirmed'
         },
         sourceUrl: { type: DataTypes.STRING(500), allowNull: true },
+        sourceDescription: { type: DataTypes.TEXT, allowNull: true },
         paymentRequired: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
         sortOrder: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
-        isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }
+        isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+        archivedAt: { type: DataTypes.DATEONLY, allowNull: true },
+        archivedBy: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+        createdBy: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+        updatedBy: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true }
       },
       {
         sequelize,
         modelName: 'TaxType',
         tableName: 'tax_types',
-        underscored: true
+        underscored: true,
+        indexes: [
+          { fields: ['is_active', 'archived_at'], name: 'tax_types_active_archive_idx' }
+        ]
       }
     );
   }
@@ -49,6 +57,11 @@ class TaxType extends Model {
       otherKey: 'clientId',
       as: 'clients'
     });
+    this.hasMany(models.TaxSchedule, {
+      foreignKey: 'taxTypeId',
+      as: 'schedules',
+      onDelete: 'RESTRICT'
+    });
     this.hasMany(models.TaxDeadlineRule, {
       foreignKey: 'taxTypeId',
       as: 'deadlineRules',
@@ -59,6 +72,23 @@ class TaxType extends Model {
       as: 'declarations',
       onDelete: 'RESTRICT'
     });
+    this.hasMany(models.DeadlineException, {
+      foreignKey: 'taxTypeId',
+      as: 'deadlineExceptions',
+      onDelete: 'RESTRICT'
+    });
+    this.belongsTo(models.User, { foreignKey: 'createdBy', as: 'creator' });
+    this.belongsTo(models.User, { foreignKey: 'updatedBy', as: 'updater' });
+    this.belongsTo(models.User, { foreignKey: 'archivedBy', as: 'archiver' });
+  }
+
+  get status() {
+    if (this.archivedAt) return 'archived';
+    return this.isActive ? 'active' : 'inactive';
+  }
+
+  toJSON() {
+    return { ...super.toJSON(), status: this.status };
   }
 }
 

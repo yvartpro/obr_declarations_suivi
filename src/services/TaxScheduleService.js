@@ -1,25 +1,35 @@
+import { Op } from 'sequelize';
 import {
   FRENCH_MONTHS,
   TAX_BY_CODE,
-  TAX_FREQUENCY,
-  TAX_CATALOG
+  TAX_CATALOG,
+  TAX_FREQUENCY
 } from '../domain/taxCatalog.js';
-import { isoDate } from '../utils/dates.js';
+import {
+  SCHEDULE_CONFIG_BY_CODE,
+  SCHEDULE_TYPE_VALUES,
+  expectedPeriodCount as countPeriods,
+  generatePeriods
+} from '../domain/schedules.js';
+import { TaxSchedule } from '../database/index.js';
+import { todayInTimeZone } from '../utils/dates.js';
 
 /**
- * Source de vérité unique pour la génération des échéances fiscales.
+ * Moteur de planification fiscale.
  *
- * Les mêmes règles alimentent :
- *  - les règles persistées (tax_deadline_rules) pour l'audit et l'affichage ;
- *  - la génération des déclarations ;
- *  - les tests unitaires.
+ * La même classe expose :
+ *  - une API pure, synchrone, utilisée par les tests et comme repli lorsque
+ *    la base n'est pas encore initialisée (`periodsForYear`) ;
+ *  - une API asynchrone alimentée par les plannings persistés
+ *    (`tax_schedules`), utilisée par la génération d'échéances.
  *
- * Aucune date limite n'est reçue du navigateur : les contrôleurs utilisent
- * toujours les règles produites ici.
+ * Aucune date fiscale n'est codée en dur dans les branches du moteur : les
+ * définitions par défaut ne servent qu'à amorcer la base.
  */
 export class TaxScheduleService {
-  constructor({ catalog = TAX_BY_CODE, today } = {}) {
+  constructor({ catalog = TAX_BY_CODE, defaults = SCHEDULE_CONFIG_BY_CODE, today } = {}) {
     this.catalog = catalog;
+    this.defaults = defaults;
     this.today = today;
   }
 
@@ -28,160 +38,111 @@ export class TaxScheduleService {
   }
 
   getDefinition(taxTypeCode) {
-    return this.catalog[taxTypeCode] ?? null;
+    const definition = this.catalog[taxTypeCode];
+    if (!definition) return null;
+    const defaults = this.defaults[taxTypeCode];
+    return {
+      ...definition,
+      verificationStatus: definition.verificationStatus ?? 'confirmed',
+      notes: definition.notes ?? '',
+      scheduleType: defaults?.scheduleType ?? definition.scheduleType ?? 'none',
+      scheduleName: defaults?.name ?? `${definition.label} — planning`
+    };
+  }
+
+  configurationFor(taxTypeCode) {
+    const defaults = this.defaults[taxTypeCode];
+    if (defaults?.config) return defaults.config;
+    const definition = this.getDefinition(taxTypeCode);
+    return { scheduleType: definition?.scheduleType ?? 'none' };
   }
 
   /**
-   * Retourne toutes les périodes d'une taxe pour une année de calendrier.
-   * @param {string} taxTypeCode
-   * @param {number} year
-   * @returns {Array<{taxTypeCode:string, fiscalYear:number, periodKey:string, periodLabel:string, dueDate:string, verificationStatus:string, ruleNote:string}>}
+   * Retourne les périodes d'une taxe pour une année de calendrier à partir
+   * des définitions d'amorçage. Méthode synchrone conservée pour les tests et
+   * le repli hors base.
    */
   periodsForYear(taxTypeCode, year) {
     const definition = this.getDefinition(taxTypeCode);
-    if (!definition) {
-      throw new Error(`Taxe inconnue : ${taxTypeCode}`);
-    }
-    if (!Number.isInteger(year) || year < 2000 || year > 2200) {
-      throw new Error(`Année invalide : ${year}`);
-    }
-
-    let periods;
-    switch (definition.scheduleType) {
-      case 'monthly':
-        periods = this.#monthlyPeriods(definition, year);
-        break;
-      case 'quarterly_irpft':
-        periods = this.#quarterlyPeriods(definition, year);
-        break;
-      case 'annual':
-        periods = this.#annualPeriods(definition, year);
-        break;
-      case 'provisional':
-        periods = this.#provisionalPeriods(definition, year);
-        break;
-      case 'none':
-        periods = [];
-        break;
-      default:
-        throw new Error(`Type de planification inconnu : ${definition.scheduleType}`);
-    }
-
-    return periods.map((period) => ({ ...period, scheduleYear: year }));
+    if (!definition) throw new Error(`Taxe inconnue : ${taxTypeCode}`);
+    return generatePeriods({
+      definition,
+      config: this.configurationFor(taxTypeCode),
+      year
+    }).map((period) => ({ ...period, scheduleYear: year }));
   }
+
   periodsForYears(taxTypeCodes, years) {
     return taxTypeCodes.flatMap((code) =>
       years.flatMap((year) => this.periodsForYear(code, year))
     );
   }
 
-  #basePeriod(definition, fiscalYear, periodKey, periodLabel, dueDate, ruleNote = '') {
-    const notes = [];
-    if (definition.notes) notes.push(definition.notes);
-    if (ruleNote && !definition.notes.includes(ruleNote)) notes.push(ruleNote);
-    return {
-      taxTypeCode: definition.code,
-      fiscalYear,
-      periodKey,
-      periodLabel,
-      dueDate,
-      verificationStatus: definition.verificationStatus,
-      ruleNote: notes.join(' ')
+  /** Périodes d'un planning persisté pour une taxe et une année données. */
+  periodsForSchedule(schedule, taxType, year) {
+    if (!schedule) return [];
+    const config = schedule.parsedConfig ?? schedule.config ?? {};
+    const definition = {
+      code: taxType.code,
+      label: taxType.label,
+      notes: taxType.notes ?? '',
+      verificationStatus: schedule.verificationStatus ?? taxType.verificationStatus ?? 'confirmed'
     };
-  }
-
-  #monthlyPeriods(definition, year) {
-    return Array.from({ length: 12 }, (_, index) => {
-      const month = index + 1;
-      const previousMonth = month === 1 ? 12 : month - 1;
-      const previousYear = month === 1 ? year - 1 : year;
-      return this.#basePeriod(
-        definition,
-        previousYear,
-        `${previousYear}-${String(previousMonth).padStart(2, '0')}`,
-        `${FRENCH_MONTHS[previousMonth - 1]} ${previousYear}`,
-        isoDate(year, month, 15)
-      );
-    });
-  }
-
-  #quarterlyPeriods(definition, year) {
-    const quarters = [
-      {
-        fiscalYear: year - 1,
-        periodKey: `${year - 1}-T4`,
-        periodLabel: `4e trimestre ${year - 1}`,
-        dueDate: isoDate(year, 1, 15),
-        ruleNote: ''
-      },
-      {
-        fiscalYear: year,
-        periodKey: `${year}-T1`,
-        periodLabel: `1er trimestre ${year}`,
-        dueDate: isoDate(year, 4, 15),
-        ruleNote: ''
-      },
-      {
-        fiscalYear: year,
-        periodKey: `${year}-T2`,
-        periodLabel: `2e trimestre ${year}`,
-        dueDate: isoDate(year, 7, 15),
-        ruleNote: ''
-      },
-      {
-        fiscalYear: year,
-        periodKey: `${year}-T3`,
-        periodLabel: `3e trimestre ${year}`,
-        dueDate: isoDate(year, 10, 15),
-        ruleNote: ''
+    return generatePeriods({
+      definition,
+      config,
+      year,
+      effective: {
+        from: schedule.effectiveFrom ?? undefined,
+        to: schedule.effectiveTo ?? undefined
       }
-    ];
+    }).map((period) => ({ ...period, scheduleYear: year }));
+  }
 
-    return quarters.map((quarter) =>
-      this.#basePeriod(
-        definition,
-        quarter.fiscalYear,
-        quarter.periodKey,
-        quarter.periodLabel,
-        quarter.dueDate,
-        quarter.ruleNote
-      )
+  /** Sélectionne le planning actif applicable à une date. */
+  async getActiveScheduleForTax(taxTypeId, { at = null, transaction } = {}) {
+    const reference = at ?? this.today ?? todayInTimeZone();
+    const schedules = await TaxSchedule.findAll({
+      where: {
+        taxTypeId,
+        isActive: true,
+        archivedAt: null,
+        effectiveFrom: { [Op.lte]: reference }
+      },
+      order: [
+        ['version', 'DESC'],
+        ['id', 'DESC']
+      ],
+      transaction
+    });
+    return (
+      schedules.find(
+        (schedule) => !schedule.effectiveTo || schedule.effectiveTo >= reference
+      ) ?? schedules[0] ?? null
     );
   }
 
-  #annualPeriods(definition, year) {
-    return [
-      this.#basePeriod(
-        definition,
-        year - 1,
-        String(year - 1),
-        `Exercice ${year - 1}`,
-        isoDate(year, 3, 31)
-      )
-    ];
+  async getScheduleForTaxAt(taxTypeId, date, options = {}) {
+    return this.getActiveScheduleForTax(taxTypeId, { ...options, at: date });
   }
 
-  #provisionalPeriods(definition, year) {
-    const installments = [
-      { number: 1, dueDate: isoDate(year, 6, 30), ruleNote: '' },
-      {
-        number: 2,
-        dueDate: year === 2026 ? isoDate(2026, 10, 10) : isoDate(year, 9, 30),
-        ruleNote: year === 2026 ? 'Échéance prorogée au 10 octobre 2026.' : ''
-      },
-      { number: 3, dueDate: isoDate(year, 12, 31), ruleNote: '' }
-    ];
-
-    const ordinals = ['1er', '2e', '3e'];
-    return installments.map((installment) =>
-      this.#basePeriod(
+  /** Prévisualisation d'une définition avant enregistrement. */
+  preview({ taxType, scheduleType, config, effectiveFrom, effectiveTo, years = [] }) {
+    const definition = {
+      code: taxType.code,
+      label: taxType.label,
+      notes: taxType.notes ?? '',
+      verificationStatus: taxType.verificationStatus ?? 'confirmed'
+    };
+    const safeConfig = { ...(config ?? {}), scheduleType };
+    const targetYears = years.length ? years : [Number(todayInTimeZone().slice(0, 4))];
+    return targetYears.flatMap((year) =>
+      generatePeriods({
         definition,
+        config: safeConfig,
         year,
-        `${year}-A${installment.number}`,
-        `${ordinals[installment.number - 1]} acompte ${year}`,
-        installment.dueDate,
-        installment.ruleNote
-      )
+        effective: { from: effectiveFrom || undefined, to: effectiveTo || undefined }
+      }).map((period) => ({ ...period, scheduleYear: year }))
     );
   }
 
@@ -205,18 +166,7 @@ export class TaxScheduleService {
   expectedPeriodCount(taxTypeCode) {
     const definition = this.getDefinition(taxTypeCode);
     if (!definition) return 0;
-    switch (definition.frequency) {
-      case TAX_FREQUENCY.MONTHLY:
-        return 12;
-      case TAX_FREQUENCY.QUARTERLY:
-        return 4;
-      case TAX_FREQUENCY.ANNUAL:
-        return 1;
-      case TAX_FREQUENCY.PROVISIONAL:
-        return 3;
-      default:
-        return 0;
-    }
+    return countPeriods(this.configurationFor(taxTypeCode));
   }
 }
 
@@ -230,6 +180,10 @@ export function frequencyLabel(frequency) {
       none: 'Non planifié'
     }[frequency] ?? frequency
   );
+}
+
+export function normalizeScheduleType(value) {
+  return SCHEDULE_TYPE_VALUES.includes(value) ? value : null;
 }
 
 export const taxScheduleService = new TaxScheduleService();

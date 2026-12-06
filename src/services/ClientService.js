@@ -12,6 +12,21 @@ import { todayInTimeZone } from '../utils/dates.js';
 import activityService from './ActivityService.js';
 import declarationService from './DeclarationService.js';
 
+/**
+ * Le champ persistant est `monitoringStartedAt`. L'API accepte aussi
+ * `monitoringStartDate` comme alias lisible pour rester compatible avec les
+ * formulaires existants.
+ */
+function requestedMonitoringStart(data, fallback = null) {
+  if (data.monitoringStartedAt !== undefined) return data.monitoringStartedAt;
+  if (data.monitoringStartDate !== undefined) return data.monitoringStartDate;
+  return fallback;
+}
+
+function effectiveStart(client) {
+  return client.monitoringStartedAt ?? client.registeredAt;
+}
+
 class ClientService {
   async findById(id) {
     return Client.findByPk(id, {
@@ -30,7 +45,7 @@ class ClientService {
   async assertTaxCodes(taxCodes, { transaction } = {}) {
     const uniqueCodes = [...new Set(taxCodes)];
     const taxTypes = await TaxType.findAll({
-      where: { code: { [Op.in]: uniqueCodes } },
+      where: { code: { [Op.in]: uniqueCodes }, archivedAt: null },
       transaction
     });
     if (taxTypes.length !== uniqueCodes.length) {
@@ -82,11 +97,39 @@ class ClientService {
     return { taxTypes, changes, userId };
   }
 
-  async create(data, { userId }) {
+  #validateLifecycleDates(
+    { registeredAt, monitoringStartedAt },
+    { allowMonitoringBeforeRegistration = false } = {}
+  ) {
     const today = todayInTimeZone();
-    if (data.registeredAt && data.registeredAt > today) {
+    if (registeredAt && registeredAt > today) {
       throw ApiError.unprocessable("La date d'inscription ne peut pas être dans le futur.");
     }
+    if (monitoringStartedAt && monitoringStartedAt > today) {
+      throw ApiError.unprocessable("La date de début du suivi ne peut pas être dans le futur.");
+    }
+    if (
+      registeredAt &&
+      monitoringStartedAt &&
+      monitoringStartedAt < registeredAt &&
+      !allowMonitoringBeforeRegistration
+    ) {
+      throw ApiError.unprocessable(
+        "La date de début du suivi ne peut pas être antérieure à la date d'inscription."
+      );
+    }
+  }
+
+  async create(data, { userId }) {
+    const today = todayInTimeZone();
+    const registeredAt = data.registeredAt ?? today;
+    // Par défaut, le suivi démarre le jour de l'inscription (elle-même par
+    // défaut aujourd'hui) : on ne crée jamais d'obligation antérieure.
+    const monitoringStartedAt = requestedMonitoringStart(data, registeredAt);
+    this.#validateLifecycleDates(
+      { registeredAt, monitoringStartedAt },
+      { allowMonitoringBeforeRegistration: Boolean(data.allowMonitoringBeforeRegistration) }
+    );
 
     let clientId;
     try {
@@ -96,7 +139,9 @@ class ClientService {
             name: data.name.trim(),
             registrationNumber: data.registrationNumber.trim(),
             status: data.status ?? 'active',
-            registeredAt: data.registeredAt ?? today,
+            registeredAt,
+            monitoringStartedAt,
+            monitoringStartReason: data.monitoringStartReason?.trim() || null,
             notes: data.notes?.trim() || null,
             createdBy: userId
           },
@@ -125,7 +170,13 @@ class ClientService {
             entityId: client.id,
             clientId: client.id,
             description: `Client ajouté : ${client.name} (${client.registrationNumber}).${taxLabels}`,
-            metadata: { taxCodes }
+            after: {
+              registeredAt,
+              monitoringStartedAt,
+              status: client.status,
+              taxCodes
+            },
+            metadata: { taxCodes, registeredAt, monitoringStartedAt }
           },
           { transaction }
         );
@@ -144,28 +195,74 @@ class ClientService {
     const client = await Client.findByPk(id);
     if (!client) throw ApiError.notFound('Client introuvable.');
 
-    if (data.registeredAt) {
-      const today = todayInTimeZone();
-      if (data.registeredAt > today) {
-        throw ApiError.unprocessable("La date d'inscription ne peut pas être dans le futur.");
-      }
-    }
+    const nextRegisteredAt = data.registeredAt ?? client.registeredAt;
+    const nextMonitoringStart = requestedMonitoringStart(data, client.monitoringStartedAt);
+    this.#validateLifecycleDates(
+      { registeredAt: nextRegisteredAt, monitoringStartedAt: nextMonitoringStart },
+      { allowMonitoringBeforeRegistration: Boolean(data.allowMonitoringBeforeRegistration) }
+    );
 
     try {
       await sequelize.transaction(async (transaction) => {
+        const before = {
+          name: client.name,
+          registrationNumber: client.registrationNumber,
+          registeredAt: client.registeredAt,
+          monitoringStartedAt: client.monitoringStartedAt,
+          monitoringStartReason: client.monitoringStartReason,
+          status: client.status,
+          notes: client.notes
+        };
         const changes = {};
-        for (const field of ['name', 'registrationNumber', 'registeredAt', 'notes']) {
-          if (data[field] !== undefined) {
-            const value =
-              field === 'notes' ? data[field]?.trim() || null : data[field].trim?.() ?? data[field];
-            if (client[field] !== value) {
-              changes[field] = { from: client[field], to: value };
-              client[field] = value;
-            }
+
+        if (data.name !== undefined && data.name.trim() !== client.name) {
+          changes.name = { from: client.name, to: data.name.trim() };
+          client.name = data.name.trim();
+        }
+        if (
+          data.registrationNumber !== undefined &&
+          data.registrationNumber.trim() !== client.registrationNumber
+        ) {
+          changes.registrationNumber = {
+            from: client.registrationNumber,
+            to: data.registrationNumber.trim()
+          };
+          client.registrationNumber = data.registrationNumber.trim();
+        }
+        if (data.registeredAt !== undefined && data.registeredAt !== client.registeredAt) {
+          changes.registeredAt = { from: client.registeredAt, to: data.registeredAt };
+          client.registeredAt = data.registeredAt;
+        }
+        if (
+          nextMonitoringStart !== undefined &&
+          nextMonitoringStart !== client.monitoringStartedAt
+        ) {
+          changes.monitoringStartedAt = {
+            from: client.monitoringStartedAt,
+            to: nextMonitoringStart
+          };
+          client.monitoringStartedAt = nextMonitoringStart;
+        }
+        if (data.monitoringStartReason !== undefined) {
+          const reasonValue = data.monitoringStartReason?.trim() || null;
+          if (reasonValue !== client.monitoringStartReason) {
+            changes.monitoringStartReason = {
+              from: client.monitoringStartReason,
+              to: reasonValue
+            };
+            client.monitoringStartReason = reasonValue;
+          }
+        }
+        if (data.notes !== undefined) {
+          const notesValue = data.notes?.trim() || null;
+          if (notesValue !== client.notes) {
+            changes.notes = { from: client.notes, to: notesValue };
+            client.notes = notesValue;
           }
         }
         await client.save({ transaction });
 
+        let generated = null;
         if (Array.isArray(data.taxCodes)) {
           const { changes: taxChanges } = await this.syncTaxAssignments(client.id, data.taxCodes, {
             transaction,
@@ -173,7 +270,7 @@ class ClientService {
           });
           changes.taxCodes = taxChanges;
           if (client.status === 'active' && data.taxCodes.length) {
-            await declarationService.generateForClient(client.id, {
+            generated = await declarationService.generateForClient(client.id, {
               userId,
               transaction
             });
@@ -188,7 +285,18 @@ class ClientService {
             entityId: client.id,
             clientId: client.id,
             description: `Fiche client modifiée : ${client.name}.`,
-            metadata: changes
+            reason: data.reason?.trim() || null,
+            before,
+            after: {
+              name: client.name,
+              registrationNumber: client.registrationNumber,
+              registeredAt: client.registeredAt,
+              monitoringStartedAt: client.monitoringStartedAt,
+              monitoringStartReason: client.monitoringStartReason,
+              status: client.status,
+              notes: client.notes
+            },
+            metadata: { changes, generated }
           },
           { transaction }
         );
@@ -203,7 +311,7 @@ class ClientService {
     return this.findById(id);
   }
 
-  async setStatus(id, status, { userId }) {
+  async setStatus(id, status, { userId, reason } = {}) {
     const client = await Client.findByPk(id);
     if (!client) throw ApiError.notFound('Client introuvable.');
     if (client.status === status) return this.findById(id);
@@ -212,8 +320,10 @@ class ClientService {
       const previous = client.status;
       await client.update({ status }, { transaction });
 
+      let generated = null;
       if (status === 'active') {
-        await declarationService.generateForClient(client.id, {
+        // La réactivation repart de la date de suivi du client, jamais avant.
+        generated = await declarationService.generateForClient(client.id, {
           userId,
           transaction
         });
@@ -230,7 +340,10 @@ class ClientService {
             status === 'active'
               ? `Suivi réactivé : ${client.name}.`
               : `Suivi suspendu : ${client.name}. L'historique est conservé.`,
-          metadata: { from: previous, to: status }
+          reason: reason?.trim() || null,
+          before: { status: previous },
+          after: { status },
+          metadata: { from: previous, to: status, generated }
         },
         { transaction }
       );
@@ -239,22 +352,49 @@ class ClientService {
     return this.findById(id);
   }
 
-  async countsByClientIds(clientIds, { monitoringStart = null, today = todayInTimeZone() } = {}) {
-    if (!clientIds.length) return new Map();
-    const where = { clientId: { [Op.in]: clientIds } };
-    if (monitoringStart) where.dueDate = { [Op.gte]: monitoringStart };
+  /** Prévisualise un rattrapage sans écriture. */
+  async previewBackfill({ clientId, taxTypeId = null, from, to }) {
+    return declarationService.previewBackfill({ clientId, taxTypeId, from, to });
+  }
 
-    const declarations = await Declaration.findAll({
-      attributes: ['clientId', 'status', 'dueDate'],
-      where,
-      raw: true
-    });
+  /** Rattrapage historique confirmé, réservé aux administrateurs. */
+  async backfill({ clientId, taxTypeId = null, from, to, confirm, reason }, { userId }) {
+    return declarationService.backfill(
+      { clientId, taxTypeId, from, to, confirm, reason },
+      { userId }
+    );
+  }
+
+  async countsByClientIds(clientIds, { today = todayInTimeZone() } = {}) {
+    if (!clientIds.length) return new Map();
+
+    const [clients, declarations] = await Promise.all([
+      Client.findAll({
+        attributes: ['id', 'registeredAt', 'monitoringStartedAt'],
+        where: { id: { [Op.in]: clientIds } },
+        raw: true
+      }),
+      Declaration.findAll({
+        attributes: ['clientId', 'status', 'dueDate'],
+        where: { clientId: { [Op.in]: clientIds } },
+        raw: true
+      })
+    ]);
+
+    const startByClient = new Map(
+      clients.map((client) => [
+        String(client.id),
+        client.monitoringStartedAt ?? client.registeredAt
+      ])
+    );
 
     const map = new Map();
     for (const id of clientIds) {
       map.set(String(id), { total: 0, paid: 0, declared: 0, todo: 0, overdue: 0 });
     }
     for (const declaration of declarations) {
+      const start = startByClient.get(String(declaration.clientId));
+      if (start && declaration.dueDate < start) continue;
       const entry = map.get(String(declaration.clientId));
       if (!entry) continue;
       entry.total += 1;
@@ -269,4 +409,5 @@ class ClientService {
   }
 }
 
+export { effectiveStart };
 export default new ClientService();

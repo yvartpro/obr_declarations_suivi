@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { sequelize } from '../config/database.js';
 import { Client, Declaration, TaxType } from '../database/index.js';
 import {
   DECLARATION_STATUS,
@@ -47,17 +48,34 @@ class ReportService {
     const monitoringStart = await settingService.getMonitoringStart();
     const yearStart = `${year}-01-01`;
     const yearEnd = `${year}-12-31`;
-    const from =
-      scope === 'year' || yearStart > monitoringStart ? yearStart : monitoringStart;
+    // Le rapport couvre l'année civile ; le périmètre « monitored » applique
+    // ensuite la date de suivi propre à chaque client.
+    const from = yearStart;
     const to = yearEnd;
 
     const declarations = await Declaration.findAll({
-      where: { dueDate: { [Op.gte]: from, [Op.lte]: to } },
+      where: {
+        dueDate: { [Op.gte]: from, [Op.lte]: to },
+        ...(scope === 'monitored'
+          ? {
+              [Op.and]: [
+                sequelize.where(
+                  sequelize.fn(
+                    'COALESCE',
+                    sequelize.col('client.monitoring_started_at'),
+                    sequelize.col('client.registered_at')
+                  ),
+                  { [Op.lte]: sequelize.col('Declaration.due_date') }
+                )
+              ]
+            }
+          : {})
+      },
       include: [
         {
           model: Client,
           as: 'client',
-          attributes: ['id', 'name', 'registrationNumber', 'status'],
+          attributes: ['id', 'name', 'registrationNumber', 'status', 'monitoringStartedAt'],
           required: true
         },
         {

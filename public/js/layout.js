@@ -18,7 +18,7 @@ const NAV_GROUPS = [
     label: 'Analyse',
     items: [
       { id: 'reports', label: 'Rapports', icon: 'reports', path: PAGE_PATHS.reports },
-      { id: 'taxRules', label: 'Règles fiscales', icon: 'rules', path: PAGE_PATHS.taxRules }
+      { id: 'taxRules', label: 'Gestion fiscale', icon: 'rules', path: PAGE_PATHS.taxRules }
     ]
   },
   {

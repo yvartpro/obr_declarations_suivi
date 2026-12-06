@@ -30,6 +30,7 @@ const clientId = Number.parseInt(new URLSearchParams(window.location.search).get
 let data = null;
 let taxTypes = [];
 let busy = false;
+let currentUser = null;
 
 function activeTaxes() {
   return (data?.client?.taxTypes ?? []).filter((tax) => tax.isActive);
@@ -135,10 +136,12 @@ function profileCard() {
         <div class="flex-between"><span class="small text-muted">Suivi depuis</span><span class="small">${escapeHtml(formatDate(data.monitoringStart))}</span></div>
         <div class="flex-between"><span class="small text-muted">Créé par</span><span class="small">${escapeHtml(client.creator?.name ?? 'Système')}</span></div>
         <div class="flex-between"><span class="small text-muted">Statut</span>${clientStatusBadge(client.status)}</div>
+        ${client.monitoringStartReason ? `<div class="alert alert-warn" style="margin:0">${icon('warning', { size: 14 })}<span class="tiny">Exception documentée : ${escapeHtml(client.monitoringStartReason)}</span></div>` : ''}
         ${client.notes ? `<div><span class="small text-muted">Notes</span><p class="small mb-0">${escapeHtml(client.notes)}</p></div>` : ''}
       </div>
       <div class="card-footer flex-between">
         <button type="button" class="btn btn-ghost btn-sm" id="edit-client">${icon('edit', { size: 14 })} Modifier</button>
+        ${currentUser?.role === 'admin' ? `<button type="button" class="btn btn-ghost btn-sm" id="backfill-client">${icon('clock', { size: 14 })} Rattrapage</button>` : ''}
         ${statusAction}
       </div>
     </div>
@@ -176,6 +179,7 @@ function render() {
   `;
 
   document.getElementById('edit-client')?.addEventListener('click', openEditModal);
+  document.getElementById('backfill-client')?.addEventListener('click', openBackfillModal);
   document.getElementById('toggle-client-status')?.addEventListener('click', toggleStatus);
   document.getElementById('empty-add-declaration')?.addEventListener('click', openAddDeclarationModal);
   content.querySelectorAll('[data-details]').forEach((button) => {
@@ -204,6 +208,9 @@ function setHeader() {
     subtitle: `N° ${data.client.registrationNumber} · inscription du ${formatDate(data.client.registeredAt)} · suivi depuis le ${formatDate(data.monitoringStart)}`,
     actions: [
       { label: 'Retour aux clients', href: '/pages/clients.html', variant: 'secondary', icon: 'chevronLeft' },
+      ...(currentUser?.role === 'admin'
+        ? [{ label: 'Rattrapage historique', icon: 'clock', variant: 'secondary', onClick: openBackfillModal }]
+        : []),
       { label: 'Ajouter une déclaration', icon: 'plus', onClick: openAddDeclarationModal }
     ]
   });
@@ -307,6 +314,21 @@ function openEditModal() {
             <input id="edit-registered" name="registeredAt" type="date" value="${escapeHtml(client.registeredAt)}" max="${todayIso()}">
           </div>
           <div class="field">
+            <label for="edit-monitoring">Date de début du suivi</label>
+            <input id="edit-monitoring" name="monitoringStartedAt" type="date" value="${escapeHtml(client.monitoringStartedAt || client.monitoringStartDate || client.registeredAt)}" max="${todayIso()}">
+            <span class="field-hint">Les déclarations avant cette date ne sont pas générées automatiquement. Les obligations existantes sont conservées.</span>
+          </div>
+          <div class="field span-2" id="edit-monitoring-exception" hidden>
+            <label class="check-item">
+              <input type="checkbox" name="allowMonitoringBeforeRegistration" value="1" ${client.monitoringStartReason ? 'checked' : ''}>
+              <span>Autoriser un début de suivi antérieur à l’inscription (exception documentée)</span>
+            </label>
+            <div style="margin-top:8px">
+              <label for="edit-monitoring-reason" class="field-label">Motif de l’exception</label>
+              <input id="edit-monitoring-reason" name="monitoringStartReason" maxlength="2000" value="${escapeHtml(client.monitoringStartReason || '')}" placeholder="Ex. Reprise d’un dossier historique documenté">
+            </div>
+          </div>
+          <div class="field">
             <span class="field-label">Statut</span>
             <div class="note-box" style="padding:8px 10px">${clientStatusBadge(client.status)} <span class="tiny text-muted">utilisez l’action de la fiche pour changer le statut</span></div>
           </div>
@@ -319,6 +341,10 @@ function openEditModal() {
             <label for="edit-notes">Notes internes</label>
             <textarea id="edit-notes" name="notes" maxlength="5000">${escapeHtml(client.notes ?? '')}</textarea>
           </div>
+          <div class="field span-2">
+            <label for="edit-reason">Motif de modification</label>
+            <input id="edit-reason" name="reason" maxlength="2000" placeholder="Traçabilité (facultatif)">
+          </div>
         </div>
       </form>
     `,
@@ -328,6 +354,25 @@ function openEditModal() {
     `,
     onMount({ body, footer, close }) {
       const form = body.querySelector('#edit-client-form');
+      const registeredInput = form.elements.registeredAt;
+      const monitoringInput = form.elements.monitoringStartedAt;
+      const exceptionField = form.querySelector('#edit-monitoring-exception');
+      const exceptionCheckbox = form.elements.allowMonitoringBeforeRegistration;
+      const exceptionReason = form.elements.monitoringStartReason;
+
+      const syncLifecycle = () => {
+        const beforeRegistration =
+          monitoringInput.value && registeredInput.value && monitoringInput.value < registeredInput.value;
+        exceptionField.hidden = !beforeRegistration;
+        if (!beforeRegistration) {
+          exceptionCheckbox.checked = false;
+          exceptionReason.value = '';
+        }
+      };
+      registeredInput.addEventListener('change', syncLifecycle);
+      monitoringInput.addEventListener('change', syncLifecycle);
+      syncLifecycle();
+
       footer.querySelector('[data-close]').addEventListener('click', close);
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -338,6 +383,10 @@ function openEditModal() {
           name: String(formData.get('name') || '').trim(),
           registrationNumber: String(formData.get('registrationNumber') || '').trim(),
           registeredAt: formData.get('registeredAt') || client.registeredAt,
+          monitoringStartedAt: formData.get('monitoringStartedAt') || client.monitoringStartedAt || client.registeredAt,
+          allowMonitoringBeforeRegistration: formData.get('allowMonitoringBeforeRegistration') === '1',
+          monitoringStartReason: String(formData.get('monitoringStartReason') || '').trim() || null,
+          reason: String(formData.get('reason') || '').trim() || null,
           notes: String(formData.get('notes') || '').trim() || null,
           taxCodes: formData.getAll('taxCodes')
         };
@@ -345,6 +394,22 @@ function openEditModal() {
           setFormErrors(form, {
             ...(payload.name ? {} : { name: 'Le nom est obligatoire.' }),
             ...(payload.registrationNumber ? {} : { registrationNumber: 'Le numéro OBR est obligatoire.' })
+          });
+          return;
+        }
+        if (
+          payload.monitoringStartedAt < payload.registeredAt &&
+          !payload.allowMonitoringBeforeRegistration
+        ) {
+          setFormErrors(form, {
+            monitoringStartedAt:
+              'Le début du suivi ne peut pas précéder l’inscription sans exception documentée.'
+          });
+          return;
+        }
+        if (payload.allowMonitoringBeforeRegistration && !payload.monitoringStartReason) {
+          setFormErrors(form, {
+            monitoringStartReason: 'Documentez le motif de cette exception.'
           });
           return;
         }
@@ -357,6 +422,157 @@ function openEditModal() {
         } catch (error) {
           if (error.details && typeof error.details === 'object') setFormErrors(form, error.details);
           toast(error.message || 'Mise à jour impossible.', { type: 'error' });
+          setButtonLoading(submit, false);
+        }
+      });
+    }
+  });
+}
+
+function openBackfillModal() {
+  if (!data) return;
+  const client = data.client;
+  if (client.status === 'suspended') {
+    toast('Réactivez le suivi du client avant un rattrapage historique.', { type: 'warn' });
+    return;
+  }
+  const activeTaxes = (client.taxTypes ?? []).filter((tax) => tax.isActive);
+  const defaultFrom = client.registeredAt
+    ? `${client.registeredAt.slice(0, 4)}-01-01`
+    : todayIso();
+
+  openModal({
+    title: 'Rattrapage historique',
+    subtitle: `${client.name} · action explicite, journalisée et limitée aux périodes manquantes.`,
+    size: 'lg',
+    body: `
+      <div class="alert alert-warn mb-2">
+        ${icon('warning', { size: 16 })}
+        <div><strong>Aucune génération automatique.</strong> Vérifiez l’aperçu avant de confirmer. Les déclarations déjà présentes ne seront jamais dupliquées ni écrasées.</div>
+      </div>
+      <form id="backfill-form" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="bf-from">Du <span class="required">*</span></label>
+            <input id="bf-from" name="from" type="date" value="${escapeHtml(defaultFrom)}" max="${todayIso()}" required>
+          </div>
+          <div class="field">
+            <label for="bf-to">Au <span class="required">*</span></label>
+            <input id="bf-to" name="to" type="date" value="${todayIso()}" max="${todayIso()}" required>
+          </div>
+          <div class="field span-2">
+            <label for="bf-tax">Taxe concernée</label>
+            <select id="bf-tax" name="taxTypeId">
+              <option value="">Toutes les taxes actives</option>
+              ${activeTaxes
+                .map(
+                  (tax) =>
+                    `<option value="${tax.id}">${escapeHtml(tax.code)} — ${escapeHtml(tax.label)}</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+          <div class="field span-2">
+            <label for="bf-reason">Motif du rattrapage <span class="required">*</span></label>
+            <textarea id="bf-reason" name="reason" rows="2" maxlength="2000" required placeholder="Ex. Régularisation demandée par le client…"></textarea>
+          </div>
+        </div>
+        <div id="backfill-preview" class="mt-2"></div>
+      </form>
+    `,
+    footer: `
+      <button type="button" class="btn btn-secondary" id="backfill-preview-button">Prévisualiser</button>
+      <button type="button" class="btn btn-secondary" data-close>Annuler</button>
+      <button type="button" class="btn" id="backfill-submit" disabled>Confirmer le rattrapage</button>
+    `,
+    onMount({ body, footer, close }) {
+      const form = body.querySelector('#backfill-form');
+      const previewRoot = body.querySelector('#backfill-preview');
+      const submit = footer.querySelector('#backfill-submit');
+      let preview = null;
+
+      const buildPreview = async () => {
+        const from = form.elements.from.value;
+        const to = form.elements.to.value;
+        const taxTypeId = form.elements.taxTypeId.value;
+        if (!from || !to) {
+          toast('Renseignez la plage de rattrapage.', { type: 'error' });
+          return;
+        }
+        const query = new URLSearchParams({ from, to });
+        if (taxTypeId) query.set('taxTypeId', taxTypeId);
+        previewRoot.innerHTML = loadingBlock('Recherche des périodes manquantes…');
+        submit.disabled = true;
+        try {
+          preview = await api.get(`/clients/${clientId}/backfill/preview?${query.toString()}`);
+          previewRoot.innerHTML = `
+            <div class="alert alert-accent mb-2">${icon('calendar', {
+              size: 16
+            })}<div><strong>${preview.creatable} déclaration(s) créable(s)</strong> · ${preview.alreadyRecorded} déjà enregistrée(s).</div></div>
+            ${
+              preview.periods.length
+                ? `<div class="table-wrap flush table-scroll"><table><thead><tr><th>Taxe</th><th>Période</th><th>Échéance</th><th>État</th></tr></thead><tbody>${preview.periods
+                    .map(
+                      (period) => `
+                <tr>
+                  <td><span class="chip">${escapeHtml(period.taxCode)}</span></td>
+                  <td>${escapeHtml(period.periodLabel || period.periodKey)}</td>
+                  <td class="mono tiny">${escapeHtml(formatShortDate(period.dueDate))}</td>
+                  <td>${
+                    period.alreadyRecorded
+                      ? '<span class="badge badge-neutral">Déjà présente</span>'
+                      : '<span class="badge badge-warn">À créer</span>'
+                  }</td>
+                </tr>
+              `
+                    )
+                    .join('')}</tbody></table></div>`
+                : '<p class="small text-muted mb-0">Aucune période officielle dans cette plage.</p>'
+            }
+          `;
+          submit.disabled = preview.creatable === 0;
+        } catch (error) {
+          preview = null;
+          submit.disabled = true;
+          previewRoot.innerHTML = `<div class="alert alert-danger">${icon('warning', {
+            size: 16
+          })}<div>${escapeHtml(error.message || 'Prévisualisation impossible.')}</div></div>`;
+        }
+      };
+
+      footer.querySelector('[data-close]').addEventListener('click', close);
+      footer.querySelector('#backfill-preview-button').addEventListener('click', buildPreview);
+
+      submit.addEventListener('click', async () => {
+        if (!preview?.creatable) return;
+        const reason = String(form.elements.reason.value || '').trim();
+        if (!reason) {
+          toast('Le motif du rattrapage est obligatoire.', { type: 'error' });
+          return;
+        }
+        const confirmed = await confirmDialog({
+          title: 'Confirmer le rattrapage historique',
+          message: `${preview.creatable} déclaration(s) manquante(s) seront créées pour ${client.name}. Les déclarations existantes sont préservées.`,
+          confirmLabel: 'Créer les déclarations',
+          danger: false
+        });
+        if (!confirmed) return;
+        setButtonLoading(submit, true, 'Rattrapage…');
+        try {
+          const result = await api.post(`/clients/${clientId}/backfill`, {
+            from: form.elements.from.value,
+            to: form.elements.to.value,
+            taxTypeId: form.elements.taxTypeId.value
+              ? Number(form.elements.taxTypeId.value)
+              : null,
+            confirm: true,
+            reason
+          });
+          toast(`${result.created} déclaration(s) historique(s) créée(s).`, { type: 'success' });
+          close();
+          await load({ silent: true });
+        } catch (error) {
+          toast(error.message || 'Rattrapage impossible.', { type: 'error' });
           setButtonLoading(submit, false);
         }
       });
@@ -479,6 +695,7 @@ function openAddDeclarationModal() {
     subtitle: 'Chargement du dossier…'
   });
   if (!session) return;
+  currentUser = session.user;
   if (!Number.isInteger(clientId) || clientId < 1) {
     content.innerHTML = `<div class="card">${emptyState({ title: 'Client introuvable', message: 'Le lien ne contient pas d’identifiant valide.', action: '<a class="btn btn-secondary btn-sm" href="/pages/clients.html">Retour aux clients</a>', iconName: 'warning' })}</div>`;
     return;

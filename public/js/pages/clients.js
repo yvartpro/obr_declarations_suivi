@@ -88,6 +88,7 @@ function renderTable(clients) {
                   <div class="grow">
                     <a class="table-link" href="/pages/client-details.html?id=${client.id}">${escapeHtml(client.name)}</a>
                     <span class="cell-sub">Inscrit le ${escapeHtml(formatDate(client.registeredAt, { short: true }))}</span>
+                    <span class="cell-sub">Suivi depuis le ${escapeHtml(formatDate(client.monitoringStartDate || client.registeredAt, { short: true }))}</span>
                   </div>
                 </div>
               </td>
@@ -186,6 +187,22 @@ function openCreateModal() {
           <div class="field">
             <label for="new-registered">Date d’inscription</label>
             <input id="new-registered" name="registeredAt" type="date" value="${todayIso()}" max="${todayIso()}">
+            <span class="field-hint">Par défaut aujourd’hui. Une date antérieure est autorisée.</span>
+          </div>
+          <div class="field">
+            <label for="new-monitoring">Date de début du suivi</label>
+            <input id="new-monitoring" name="monitoringStartedAt" type="date" value="${todayIso()}" max="${todayIso()}">
+            <span class="field-hint">Les obligations antérieures à cette date ne sont pas générées automatiquement.</span>
+          </div>
+          <div class="field span-2" id="new-monitoring-exception" hidden>
+            <label class="check-item">
+              <input type="checkbox" name="allowMonitoringBeforeRegistration" value="1">
+              <span>Autoriser un début de suivi antérieur à l’inscription (exception documentée)</span>
+            </label>
+            <div style="margin-top:8px">
+              <label for="new-monitoring-reason" class="field-label">Motif de l’exception</label>
+              <input id="new-monitoring-reason" name="monitoringStartReason" maxlength="2000" placeholder="Ex. Reprise d’un dossier historique documenté">
+            </div>
           </div>
           <div class="field span-2">
             <span class="field-label">Taxes affectées</span>
@@ -205,6 +222,25 @@ function openCreateModal() {
     `,
     onMount({ body, footer, close }) {
       const form = body.querySelector('#create-client-form');
+      const registeredInput = form.elements.registeredAt;
+      const monitoringInput = form.elements.monitoringStartedAt;
+      const exceptionField = form.querySelector('#new-monitoring-exception');
+      const exceptionCheckbox = form.elements.allowMonitoringBeforeRegistration;
+      const exceptionReason = form.elements.monitoringStartReason;
+
+      const syncLifecycle = () => {
+        const beforeRegistration =
+          monitoringInput.value && registeredInput.value && monitoringInput.value < registeredInput.value;
+        exceptionField.hidden = !beforeRegistration;
+        if (!beforeRegistration) {
+          exceptionCheckbox.checked = false;
+          exceptionReason.value = '';
+        }
+      };
+      registeredInput.addEventListener('change', syncLifecycle);
+      monitoringInput.addEventListener('change', syncLifecycle);
+      syncLifecycle();
+
       footer.querySelector('[data-close]').addEventListener('click', close);
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -216,6 +252,9 @@ function openCreateModal() {
           registrationNumber: String(data.get('registrationNumber') || '').trim(),
           status: data.get('status'),
           registeredAt: data.get('registeredAt') || todayIso(),
+          monitoringStartedAt: data.get('monitoringStartedAt') || data.get('registeredAt') || todayIso(),
+          allowMonitoringBeforeRegistration: data.get('allowMonitoringBeforeRegistration') === '1',
+          monitoringStartReason: String(data.get('monitoringStartReason') || '').trim() || null,
           notes: String(data.get('notes') || '').trim() || null,
           taxCodes: data.getAll('taxCodes')
         };
@@ -223,6 +262,22 @@ function openCreateModal() {
           setFormErrors(form, {
             ...(payload.name ? {} : { name: 'Le nom est obligatoire.' }),
             ...(payload.registrationNumber ? {} : { registrationNumber: 'Le numéro OBR est obligatoire.' })
+          });
+          return;
+        }
+        if (
+          payload.monitoringStartedAt < payload.registeredAt &&
+          !payload.allowMonitoringBeforeRegistration
+        ) {
+          setFormErrors(form, {
+            monitoringStartedAt:
+              'Le début du suivi ne peut pas précéder l’inscription sans exception documentée.'
+          });
+          return;
+        }
+        if (payload.allowMonitoringBeforeRegistration && !payload.monitoringStartReason) {
+          setFormErrors(form, {
+            monitoringStartReason: 'Documentez le motif de cette exception.'
           });
           return;
         }
