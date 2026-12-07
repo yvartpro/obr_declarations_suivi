@@ -37,7 +37,7 @@ function overview() {
     <div class="kpi-grid">
       <article class="kpi">
         <span class="kpi-label">Suivi actif depuis</span>
-        <div class="kpi-value" style="font-size:22px" id="monitoring-kpi">${escapeHtml(formatDate(settingsData.monitoringStartDate, { short: true }))}</div>
+        <div class="kpi-value" style="font-size:1.571rem" id="monitoring-kpi">${escapeHtml(formatDate(settingsData.monitoringStartDate, { short: true }))}</div>
         <div class="kpi-meta">date de départ des échéances</div>
         <span class="kpi-icon">${icon('calendar', { size: 16 })}</span>
       </article>
@@ -55,7 +55,7 @@ function overview() {
       </article>
       <article class="kpi">
         <span class="kpi-label">Session</span>
-        <div class="kpi-value" style="font-size:20px">${sessionUser?.role === 'admin' ? 'Admin' : 'Utilisateur'}</div>
+        <div class="kpi-value" style="font-size:1.429rem">${sessionUser?.role === 'admin' ? 'Admin' : 'Utilisateur'}</div>
         <div class="kpi-meta">expire le ${escapeHtml(formatDateTime(settingsData.session.expiresAt))}</div>
         <span class="kpi-icon">${icon('lock', { size: 16 })}</span>
       </article>

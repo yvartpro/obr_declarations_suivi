@@ -104,8 +104,8 @@ function portfolioCard(data, report) {
         </div>
         <hr class="divider">
         <div class="split-2">
-          <div><span class="tiny text-muted">Clients actifs</span><div class="mono" style="font-size:15px;font-weight:600">${data.counts.activeClients} / ${data.counts.totalClients}</div></div>
-          <div><span class="tiny text-muted">Suivi suspendu</span><div class="mono" style="font-size:15px;font-weight:600">${data.counts.suspendedClients}</div></div>
+          <div><span class="tiny text-muted">Clients actifs</span><div class="mono" style="font-size:1.071rem;font-weight:600">${data.counts.activeClients} / ${data.counts.totalClients}</div></div>
+          <div><span class="tiny text-muted">Suivi suspendu</span><div class="mono" style="font-size:1.071rem;font-weight:600">${data.counts.suspendedClients}</div></div>
         </div>
       </div>
     </div>

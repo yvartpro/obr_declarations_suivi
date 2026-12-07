@@ -1134,7 +1134,7 @@ function scheduleConfigFields(type, config) {
     return `
       <div class="field">
         <label for="sc-installments">Acomptes (JSON)</label>
-        <textarea id="sc-installments" name="installments" rows="7" style="font-family:var(--mono);font-size:12px">${escapeHtml(
+        <textarea id="sc-installments" name="installments" rows="7" style="font-family:var(--mono);font-size:0.857rem">${escapeHtml(
           JSON.stringify(value.installments ?? [], null, 2)
         )}</textarea>
         <span class="field-hint">Tableau d’objets { number, dueMonth, dueDay }. Les échéances sont calculées pour chaque année.</span>
@@ -1145,7 +1145,7 @@ function scheduleConfigFields(type, config) {
     return `
       <div class="field">
         <label for="sc-custom-periods">Périodes personnalisées (JSON)</label>
-        <textarea id="sc-custom-periods" name="customPeriods" rows="9" style="font-family:var(--mono);font-size:12px">${escapeHtml(
+        <textarea id="sc-custom-periods" name="customPeriods" rows="9" style="font-family:var(--mono);font-size:0.857rem">${escapeHtml(
           JSON.stringify(value.customPeriods ?? [], null, 2)
         )}</textarea>
         <span class="field-hint">Chaque période requiert scheduleYear, periodKey, periodLabel et dueDate. periodStart/periodEnd sont optionnels.</span>
@@ -1341,7 +1341,7 @@ function openScheduleModal(schedule = null) {
           </div>
           <div class="field span-2">
             <label for="sc-overrides">Exceptions ponctuelles (JSON, optionnel)</label>
-            <textarea id="sc-overrides" name="overrides" rows="3" style="font-family:var(--mono);font-size:12px">${escapeHtml(
+            <textarea id="sc-overrides" name="overrides" rows="3" style="font-family:var(--mono);font-size:0.857rem">${escapeHtml(
               JSON.stringify(initialConfig.overrides ?? [], null, 2)
             )}</textarea>
             <span class="field-hint">Ex. { "year": 2026, "number": 2, "dueDate": "2026-10-10", "note": "Communiqué OBR" }.</span>
