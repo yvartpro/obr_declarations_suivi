@@ -195,7 +195,6 @@ function render(data, report) {
     active: 'dashboard',
     eyebrow: 'Pilotage',
     title: 'Tableau de bord',
-    subtitle: 'Vue consolidée des échéances, des retards et de l’activité du cabinet.',
     actions: [
       { label: 'Calendrier', href: '/pages/calendar.html', icon: 'calendar', variant: 'secondary' },
       { label: 'Voir les déclarations', href: '/pages/declarations.html', icon: 'arrowRight' }

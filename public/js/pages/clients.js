@@ -348,7 +348,6 @@ resetButton.addEventListener('click', () => {
     active: 'clients',
     eyebrow: 'Portefeuille',
     title: 'Clients',
-    subtitle: 'Consultez les dossiers, les taxes affectées et l’avancement des déclarations.',
     actions: [{ label: 'Ajouter un client', icon: 'plus', onClick: openCreateModal, id: 'add-client' }]
   });
   if (!session) return;

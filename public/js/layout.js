@@ -92,7 +92,6 @@ function topbarMarkup(user, active) {
     </div>
     <span class="topbar-spacer"></span>
     <span class="topbar-date">${escapeHtml(formatDate(todayIso(), { withWeekday: true }))}</span>
-    <span class="connection">Base connectée</span>
     <span class="avatar desktop-only" aria-hidden="true">${escapeHtml(initials(user?.name))}</span>
   `;
 }
